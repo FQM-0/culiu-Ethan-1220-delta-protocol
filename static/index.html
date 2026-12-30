@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#070b10">
+  <title>DELTA PROTOCOL // Tactical Extraction Shooter</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" class="app is-loading">
+
+  <canvas id="game" aria-label="Delta Protocol first-person extraction shooter"></canvas>
+  <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
+
+  <div class="grade" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+  <div id="dmgVignette" class="dmg-vignette" aria-hidden="true"></div>
+  <div id="lowHp" class="low-hp" aria-hidden="true"></div>
+  <div id="flash" class="flash" aria-hidden="true"></div>
+
+  <!-- ===================== IN-RAID HUD ===================== -->
+  <div id="hud" class="hud is-hidden">
+
+    <section class="panel minimap-panel" aria-label="Tactical map">
+      <div class="panel-cap"><span><i></i>TACMAP</span><em>BERTH 09 · 50M</em></div>
+      <div class="minimap-wrap">
+        <canvas id="minimap" width="240" height="240"></canvas>
+        <div class="minimap-scan" aria-hidden="true"></div>
+      </div>
+      <div class="minimap-foot">
+        <span><i class="dot dot--you"></i>ROOK</span>
+        <span><i class="dot dot--loot"></i>CACHE</span>
+        <span><i class="dot dot--exfil"></i>LZ</span>
+        <span><i class="dot dot--enemy"></i>HELIX</span>
+      </div>
+    </section>
+
+    <div class="compass-wrap" aria-label="Compass">
+      <canvas id="compass" width="680" height="54"></canvas>
+      <b id="bearingVal">000°</b>
+    </div>
+
+    <div class="raid-stats">
+      <div class="stat-chip stat-chip--timer"><span>RAID WINDOW</span><b id="timerVal">12:00</b></div>
+      <div class="stat-chip stat-chip--haul"><span>HAUL</span><b id="haulVal">$0</b></div>
+      <div class="stat-chip"><span>HOSTILES</span><b id="killsVal">0</b></div>
+      <button id="muteBtn" class="icon-btn" type="button" aria-label="Toggle sound" title="Toggle sound (M)">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>
+          <path d="M16 8.5c1.2 1 2 2.2 2 3.5s-.8 2.5-2 3.5M18.5 6c2 1.6 3.2 3.7 3.2 6s-1.2 4.4-3.2 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <path class="ico-muted" d="m16.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <aside class="panel mission-panel" aria-label="Mission objectives">
+      <div class="panel-cap"><span>OPERATION DEADLIGHT</span><em id="contractStatus">ACTIVE</em></div>
+      <div class="objective is-active" id="objDrive">
+        <i>01</i>
+        <div>
+          <b>RECOVER HAVOC DRIVE</b>
+          <span id="objDriveSub">Command case · East yard</span>
+        </div>
+        <em class="obj-state" id="objDriveState">OPEN</em>
+      </div>
+      <div class="objective" id="objExfil">
+        <i>02</i>
+        <div>
+          <b>EXFIL VIA LZ EAGLE</b>
+          <span id="objExfilSub">Locked · recover the drive first</span>
+        </div>
+        <em class="obj-state" id="objExfilState">LOCKED</em>
+      </div>
+      <div class="mission-hint">
+        <span>INTEL</span>
+        <p id="missionHint">Helix patrols move through the yard in pairs of lanes. Stay low, break line of sight, and check every cache before you push the east yard.</p>
+      </div>
+    </aside>
+
+    <div id="killfeed" class="killfeed" aria-live="polite"></div>
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+
+    <div id="crosshair" class="crosshair" aria-hidden="true">
+      <i class="ch ch--t"></i>
+      <i class="ch ch--b"></i>
+      <i class="ch ch--l"></i>
+      <i class="ch ch--r"></i>
+      <b class="ch-dot"></b>
+      <div id="hitmarker" class="hitmarker"><i></i><i></i><i></i><i></i></div>
+    </div>
+
+    <div id="interact" class="interact" aria-live="polite">
+      <div class="interact-key"><kbd>F</kbd></div>
+      <div class="interact-body">
+        <div class="interact-top"><b id="interactLabel">HOLD TO SEARCH</b><span id="interactPct">0%</span></div>
+        <div class="interact-bar"><i id="interactFill"></i></div>
+        <small id="interactSub">MILITARY CRATE</small>
+      </div>
+    </div>
+
+    <section class="panel vitals" aria-label="Operator vitals">
+      <div class="vitals-head">
+        <span class="eyebrow">OPERATOR · ROOK</span>
+        <span id="stanceVal" class="stance">STANDING</span>
+      </div>
+      <div class="vital-row">
+        <span>VITALS</span>
+        <div class="bar bar--hp"><i id="hpFill"></i></div>
+        <b id="hpVal">100</b>
+      </div>
+      <div class="vital-row">
+        <span>ARMOR</span>
+        <div class="bar bar--armor"><i id="armorFill"></i></div>
+        <b id="armorVal">75</b>
+      </div>
+      <div class="vital-row vital-row--stamina">
+        <span>STAMINA</span>
+        <div class="bar bar--stam"><i id="stamFill"></i></div>
+        <b id="stamVal">100</b>
+      </div>
+      <div class="vitals-foot">
+        <span><kbd>H</kbd> MED INJECTOR <b id="medVal">×2</b></span>
+        <span><kbd>T</kbd> LIGHT <b id="lightVal">OFF</b></span>
+      </div>
+    </section>
+
+    <section class="panel weapon" id="weaponPanel" aria-label="Weapon status">
+      <div class="weapon-head">
+        <span class="eyebrow" id="weaponClass">PRIMARY · 7.62×39</span>
+        <span class="fire-mode" id="fireMode">AUTO</span>
+      </div>
+      <div class="weapon-title">
+        <b id="weaponName">AK-47 VANGUARD</b>
+        <span id="weaponRole">ASSAULT RIFLE</span>
+      </div>
+      <div class="weapon-ammo">
+        <b id="ammoVal">30</b><span id="reserveVal">/ 150</span>
+        <div class="ammo-pips" id="ammoPips" aria-hidden="true"></div>
+      </div>
+      <div class="reload-bar"><i id="reloadFill"></i></div>
+      <div class="weapon-foot">
+        <span><kbd>Q</kbd> <em id="swapHint">P9 SERVICE</em></span>
+        <span><kbd>R</kbd> RELOAD</span>
+        <span><kbd>G</kbd> FRAG <b id="fragVal">×1</b></span>
+      </div>
+    </section>
+
+    <div class="hint-line">
+      <span><kbd>SHIFT</kbd> SPRINT</span>
+      <span><kbd>C</kbd> CROUCH</span>
+      <span><kbd>SPACE</kbd> JUMP</span>
+      <span><kbd>RMB</kbd> AIM</span>
+      <span><kbd>B</kbd> FIRE MODE</span>
+      <span><kbd>ESC</kbd> PAUSE</span>
+    </div>
+  </div>
+
+  <!-- ===================== START SCREEN ===================== -->
+  <div id="startScreen" class="screen start-screen">
+    <div class="start-shade" aria-hidden="true"></div>
+
+    <header class="start-top">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M24 3 42 9.6v13.2c0 10.6-7.4 18-18 21.8C13.4 40.8 6 33.4 6 22.8V9.6z" fill="none" stroke="currentColor" stroke-width="1.7"/>
+          <path d="M14 30 24 11l10 19h-5.8L24 21.8 19.8 30z" fill="currentColor"/>
+          <path d="M16.5 33h15" stroke="currentColor" stroke-width="2.2"/>
+        </svg>
+        <div>
+          <b>DELTA PROTOCOL</b>
+          <span>HAZARD OPS DIVISION · SECTOR 09</span>
+        </div>
+      </div>
+      <div class="stash-strip">
+        <div><span>STASH BALANCE</span><b id="stashCredits">$0</b></div>
+        <div class="stash-meta"><span><i id="stashExtracts">0</i> EXTRACTS</span><span><i id="stashRaids">0</i> RAIDS</span><span>BEST <i id="stashBest">$0</i></span></div>
+      </div>
+    </header>
+
+    <main class="start-main">
+      <section class="hero">
+        <div class="kicker"><i></i> BLACK SITE EXTRACTION // PORT KESTREL</div>
+        <h1><span>DELTA</span><b>PROTOCOL</b></h1>
+        <div class="hero-sub">TACTICAL EXTRACTION SHOOTER</div>
+        <p class="hero-lead">Dusk is falling over Port Kestrel. Helix Security is holding a stolen Havoc encryption drive inside Berth 09, and every container between you and it is a kill zone. Infiltrate alone, crack the caches, take the drive, and break out through LZ EAGLE before the quick reaction force closes the net.</p>
+
+        <div class="hero-tags">
+          <span>SOLO RAID</span><span>12:00 WINDOW</span><span>PERSISTENT STASH</span><span>REAL 3D ASSETS</span>
+        </div>
+
+        <div class="loadout">
+          <div class="loadout-card">
+            <span class="loadout-no">01</span>
+            <div><em>PRIMARY</em><b>AK-47 VANGUARD</b><small>7.62×39 · 30 ROUNDS</small></div>
+          </div>
+          <div class="loadout-card">
+            <span class="loadout-no">02</span>
+            <div><em>SIDEARM</em><b>P9 SERVICE</b><small>9×19 · 8 ROUNDS</small></div>
+          </div>
+          <div class="loadout-card">
+            <span class="loadout-no">03</span>
+            <div><em>SUPPORT</em><b>2× MED · 1× FRAG</b><small>TACTICAL LIGHT</small></div>
+          </div>
+        </div>
+
+        <div class="start-cta">
+          <button id="deployBtn" class="btn btn--deploy" type="button" disabled>
+            <span>DEPLOY TO BERTH 09</span>
+            <i>CLICK TO INSERT</i>
+          </button>
+          <div class="start-note"><i class="pulse"></i><span>MOUSE LOCKS ON DEPLOY · HEADPHONES RECOMMENDED</span></div>
+        </div>
+      </section>
+
+      <aside class="brief">
+        <section class="panel brief-card">
+          <div class="panel-cap"><span>CONTRACT 07</span><em>OPERATION DEADLIGHT</em></div>
+          <div class="brief-row">
+            <span>PRIMARY</span>
+            <b>Recover the Havoc drive</b>
+            <small>Crack the command case in the east yard. Hold <kbd>F</kbd> to breach it.</small>
+          </div>
+          <div class="brief-row">
+            <span>SECONDARY</span>
+            <b>Crack Helix supply caches</b>
+            <small>Military crates and ammo caches carry cash, valuables and rounds.</small>
+          </div>
+          <div class="brief-row">
+            <span>EXFIL</span>
+            <b>LZ EAGLE · South-east yard</b>
+            <small>Goes live once the drive is secured. Hold the green smoke and press <kbd>F</kbd>.</small>
+          </div>
+          <div class="brief-reward">
+            <div><span>CONTRACT PAYOUT</span><b>$7,500</b></div>
+            <div><span>DRIVE VALUE</span><b>$5,000</b></div>
+          </div>
+          <div class="brief-threat"><i></i><span><b>THREAT:</b> 9× HELIX OPERATORS · 2 HEAVY · QRF ON OBJECTIVE</span></div>
+        </section>
+
+        <section class="panel controls-card">
+          <div class="panel-cap"><span>FIELD CONTROLS</span><em>KEYBOARD + MOUSE</em></div>
+          <div class="controls-grid">
+            <div><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><em>Move</em></div>
+            <div><span class="keys"><kbd>SHIFT</kbd></span><em>Sprint</em></div>
+            <div><span class="keys"><kbd>SPACE</kbd></span><em>Jump</em></div>
+            <div><span class="keys"><kbd>C</kbd></span><em>Crouch</em></div>
+            <div><span class="keys"><kbd>LMB</kbd><kbd>RMB</kbd></span><em>Fire · Aim</em></div>
+            <div><span class="keys"><kbd>F</kbd></span><em>Interact / loot</em></div>
+            <div><span class="keys"><kbd>R</kbd><kbd>Q</kbd></span><em>Reload · swap</em></div>
+            <div><span class="keys"><kbd>G</kbd><kbd>H</kbd></span><em>Frag · heal</em></div>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="start-foot">
+      <span>CREDITS: AK-47 &amp; FIRST-PERSON RIG VIA THREE-FPS · AK-47 MODEL BY KURSAT SOKMEN (CC BY 4.0) · CONTAINER YARD &amp; VANGUARD SOLDIER FROM THREE.JS / THREE-FPS (MIT) · SERVICE PISTOL &amp; PROPS BY POLY HAVEN (CC0)</span>
+      <span>WEBGL 2 · THREE.JS r160 · ALL ASSETS LOCAL</span>
+    </footer>
+  </div>
+
+  <!-- ===================== PAUSE ===================== -->
+  <div id="pauseScreen" class="overlay is-hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+    <div class="modal panel">
+      <div class="panel-cap"><span>RAID PAUSED</span><em>ESC / RESUME</em></div>
+      <h2 id="pauseTitle">HOLD POSITION</h2>
+      <p>The AO is frozen while your mouse is released. Re-lock it to get back in the fight.</p>
+      <button id="resumeBtn" class="btn btn--deploy" type="button"><span>RESUME OPERATION</span><i>CLICK TO CONTINUE</i></button>
+      <div class="modal-keys">
+        <span><kbd>WASD</kbd> MOVE</span><span><kbd>SHIFT</kbd> SPRINT</span><span><kbd>C</kbd> CROUCH</span><span><kbd>F</kbd> LOOT</span><span><kbd>R</kbd> RELOAD</span><span><kbd>Q</kbd> SWAP</span>
+      </div>
+      <button id="abandonBtn" class="btn-text" type="button">ABANDON RAID</button>
+    </div>
+  </div>
+
+  <!-- ===================== AFTER ACTION ===================== -->
+  <div id="resultScreen" class="overlay is-hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="modal modal--result panel">
+      <div class="panel-cap"><span id="resultKicker">AFTER ACTION REPORT</span><em id="resultTag">EXFIL</em></div>
+      <h2 id="resultTitle">EXFIL COMPLETE</h2>
+      <p id="resultDesc">You broke contact and crossed the wire with the Havoc drive.</p>
+
+      <div class="result-top">
+        <div class="rating">
+          <span>PERFORMANCE</span>
+          <b id="resultRating">A</b>
+        </div>
+        <div class="result-stats">
+          <div><span>RAID TIME</span><b id="statTime">00:00</b></div>
+          <div><span>HOSTILES DOWN</span><b id="statKills">0</b></div>
+          <div><span>ACCURACY</span><b id="statAccuracy">0%</b></div>
+          <div><span>CACHES CRACKED</span><b id="statCaches">0 / 8</b></div>
+          <div><span>LOOT VALUE</span><b id="statLoot">$0</b></div>
+          <div><span>TOTAL PAYOUT</span><b id="statPayout">$0</b></div>
+        </div>
+      </div>
+
+      <div class="manifest">
+        <div class="manifest-head"><span id="manifestTitle">RECOVERED MANIFEST</span><b id="manifestTotal">$0</b></div>
+        <div id="manifestList" class="manifest-list"></div>
+      </div>
+
+      <div class="result-actions">
+        <button id="redeployBtn" class="btn btn--deploy" type="button"><span>REDEPLOY</span><i>NEW RAID · SAME CONTRACT</i></button>
+        <button id="menuBtn" class="btn btn--ghost" type="button">RETURN TO STASH</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== LOADER ===================== -->
+  <div id="loader" class="loader">
+    <div class="loader-box">
+      <div class="loader-mark">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M24 3 42 9.6v13.2c0 10.6-7.4 18-18 21.8C13.4 40.8 6 33.4 6 22.8V9.6z" fill="none" stroke="currentColor" stroke-width="1.7"/>
+          <path d="M14 30 24 11l10 19h-5.8L24 21.8 19.8 30z" fill="currentColor"/>
+        </svg>
+      </div>
+      <div class="loader-title">DELTA PROTOCOL</div>
+      <div class="loader-sub">PREPARING INSERTION · BERTH 09</div>
+      <div class="loader-bar"><i id="loaderFill"></i></div>
+      <div class="loader-row"><span id="loaderText">LOADING ASSETS</span><b id="loaderPct">0%</b></div>
+    </div>
+  </div>
+
+</div>
+<script type="module" src="script.js"></script>
+</body>
+</html>
